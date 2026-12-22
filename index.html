@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="PaperLens — Drag and drop a research paper PDF to organize its abstract, methodology, dataset, results, limitations, and future scope locally in your browser." />
+  <title>PaperLens — Research Paper Analyzer</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Global file drag-and-drop overlay -->
+  <div id="globalDropOverlay" class="global-drop-overlay" aria-hidden="true">
+    <div class="global-drop-frame">
+      <div class="global-drop-icon">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 10h14l8 8v20a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3Z"/>
+          <path d="M28 10v8h8"/>
+          <path d="M24 33V22m0 0-4.5 4.5M24 22l4.5 4.5"/>
+        </svg>
+      </div>
+      <h2>Drop PDF to analyze</h2>
+      <p>Files are parsed locally in your browser and never uploaded to a server.</p>
+    </div>
+  </div>
+
+  <!-- Top parsing progress bar (visible when uploading from Workspace or Compare) -->
+  <div id="globalProgressBar" class="global-progress-bar hidden" role="status" aria-live="polite">
+    <div class="global-progress-inner">
+      <div class="progress-spinner progress-spinner-sm"></div>
+      <span id="globalProgressText">Parsing PDF…</span>
+    </div>
+    <div class="global-progress-track"><div id="globalProgressFill" class="progress-fill"></div></div>
+  </div>
+
+  <!-- Standard Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button id="brandHomeBtn" class="brand" type="button" title="Go to upload page">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="#2563EB"/>
+            <rect x="6.5" y="6" width="13" height="17" rx="2" fill="#FFFFFF" fill-opacity="0.96"/>
+            <line x1="9.5" y1="10.5" x2="16.5" y2="10.5" stroke="#2563EB" stroke-width="1.6" stroke-linecap="round"/>
+            <line x1="9.5" y1="14" x2="15" y2="14" stroke="#2563EB" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.65"/>
+            <line x1="9.5" y1="17.5" x2="13.5" y2="17.5" stroke="#2563EB" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.4"/>
+            <circle cx="19.5" cy="19.5" r="5.2" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/>
+            <circle cx="19.5" cy="19.5" r="2" fill="#93C5FD"/>
+            <line x1="23.4" y1="23.4" x2="26.5" y2="26.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          <span class="brand-name">PaperLens</span>
+        </button>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button id="navAnalyzeBtn" class="nav-tab active" type="button">Analyze</button>
+          <button id="compareToggleBtn" class="nav-tab" type="button">Compare</button>
+          <button id="libraryBtn" class="nav-tab" type="button">
+            <span>Library</span>
+            <span id="libraryCount" class="count-pill">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="aiSettingsBtn" class="btn btn-ghost btn-sm" type="button" title="Optional API key settings">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2.8 1.55 4.25 4.25 1.55-4.25 1.55L10 14.4l-1.55-4.25L4.2 8.6l4.25-1.55L10 2.8Z"/><path d="M15.2 13.4l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z"/></svg>
+          <span class="hide-sm">AI Assist</span>
+          <span id="aiStatusDot" class="status-dot hidden" aria-label="AI configured"></span>
+        </button>
+
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle light and dark theme" title="Toggle theme">
+          <svg class="icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.8v1.8M10 15.4v1.8M2.8 10h1.8M15.4 10h1.8M4.9 4.9l1.3 1.3M13.8 13.8l1.3 1.3M15.1 4.9l-1.3 1.3M6.2 13.8l-1.3 1.3"/></svg>
+          <svg class="icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 12.2A7 7 0 1 1 7.8 3.5a5.5 5.5 0 0 0 8.7 8.7Z"/></svg>
+        </button>
+
+        <button id="newPdfBtn" class="btn btn-primary btn-sm hidden" type="button">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>
+          <span>Upload PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" multiple hidden />
+
+  <main class="app-shell">
+    <!-- ==================== LANDING / UPLOAD VIEW ==================== -->
+    <section id="landingView" class="landing-view" aria-label="Upload research paper">
+      <div class="hero-copy">
+        <span class="badge badge-primary hero-badge">100% Local · No Upload Required</span>
+        <h1 class="hero-title">Research Paper Analyzer</h1>
+        <p class="hero-lead">
+          Drag and drop a PDF to automatically extract and organize its <strong>Abstract</strong>, <strong>Methodology</strong>, <strong>Dataset</strong>, <strong>Results</strong>, <strong>Limitations</strong>, and <strong>Future Scope</strong>.
+        </p>
+      </div>
+
+      <!-- Drag-and-Drop Card (valid HTML5 structure: no nested interactive role) -->
+      <div id="dropZone" class="dropzone" aria-label="PDF drag and drop upload area">
+        <div id="dropZoneIdle" class="dropzone-content">
+          <div class="upload-icon-circle" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5"/>
+              <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+            </svg>
+          </div>
+          <h2 class="dropzone-title">Drag and drop your PDF here</h2>
+          <p class="dropzone-subtitle">Supports single- and two-column papers (arXiv, IEEE, ACM, NeurIPS) · Multiple PDFs supported</p>
+          <div class="dropzone-actions">
+            <button id="browsePdfBtn" class="btn btn-primary btn-lg" type="button">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14.5v1.3A1.7 1.7 0 0 0 4.7 17.5h10.6a1.7 1.7 0 0 0 1.7-1.7v-1.3"/><path d="M10 13.5V3.5m0 0-3.5 3.5M10 3.5l3.5 3.5"/></svg>
+              <span>Browse Files</span>
+            </button>
+            <button id="pasteTextBtn" class="btn btn-secondary btn-lg" type="button">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="12" height="13" rx="1.6"/><path d="M7 7.5h6M7 10.5h6M7 13.5h3.5"/></svg>
+              <span>Paste Text</span>
+            </button>
+          </div>
+          <p class="dropzone-meta">Parsed securely in your browser using bundled PDF.js</p>
+        </div>
+
+        <div id="dropZoneProgress" class="dropzone-progress hidden" aria-live="polite">
+          <div class="progress-spinner"></div>
+          <p id="progressStageText" class="progress-stage">Reading PDF pages…</p>
+          <div class="progress-track">
+            <div id="progressBarFill" class="progress-fill"></div>
+          </div>
+          <p id="progressMetaText" class="progress-meta"></p>
+        </div>
+      </div>
+
+      <!-- 6 Structured Output Sections Preview -->
+      <div class="overview-section">
+        <div class="section-row-head">
+          <h2 class="section-row-title">Organized Output Sections</h2>
+          <span class="section-row-sub">Cards and snippets can be dragged and reordered</span>
+        </div>
+        <div id="lensPreviewPills" class="overview-grid"></div>
+      </div>
+
+      <!-- Sample Papers -->
+      <div class="samples-section">
+        <div class="section-row-head">
+          <h2 class="section-row-title">Try a Sample Paper</h2>
+          <span class="section-row-sub">Analyzed live · download PDFs to test drag-and-drop</span>
+        </div>
+        <div id="samplesGrid" class="samples-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== ANALYZED WORKSPACE ==================== -->
+    <section id="workspaceView" class="workspace-view hidden" aria-label="Analyzed paper workspace">
+      <div id="workspaceMain" class="workspace-main">
+        <!-- Scanned / Empty Warning Banner -->
+        <div id="paperWarningBanner" class="alert-banner hidden" role="alert"></div>
+
+        <!-- Standard Paper Summary Header -->
+        <div class="paper-header">
+          <div class="paper-header-left">
+            <div class="paper-kicker-row">
+              <span id="paperOriginBadge" class="badge badge-neutral">PDF Document</span>
+              <span id="paperVenueBadge" class="badge badge-subtle hidden"></span>
+              <span id="paperAiBadge" class="badge badge-primary hidden">AI Enhanced</span>
+            </div>
+            <h1 id="paperTitle" class="paper-title" contenteditable="false" title="Double-click to rename"></h1>
+            <p id="paperAuthors" class="paper-authors"></p>
+            <div id="paperMetaRow" class="paper-meta-row"></div>
+          </div>
+
+          <div class="paper-header-right">
+            <div class="coverage-box">
+              <div class="coverage-top">
+                <span class="coverage-label">Sections Found</span>
+                <span id="completenessScore" class="coverage-score mono">6 / 6</span>
+              </div>
+              <div class="coverage-bar-track">
+                <div id="completenessBar" class="coverage-bar-fill"></div>
+              </div>
+              <div id="completenessDots" class="coverage-dots"></div>
+            </div>
+
+            <div class="header-btn-group">
+              <button id="enhanceAiBtn" class="btn btn-secondary btn-sm hidden" type="button">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2.8 1.55 4.25 4.25 1.55-4.25 1.55L10 14.4l-1.55-4.25L4.2 8.6l4.25-1.55L10 2.8Z"/></svg>
+                <span>Enhance</span>
+              </button>
+
+              <button id="toggleInspectorBtn" class="btn btn-secondary btn-sm" type="button">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.2h14v11.6H3z"/><path d="M11.8 4.2v11.6"/></svg>
+                <span>Source PDF</span>
+              </button>
+
+              <div class="dropdown">
+                <button id="exportMenuBtn" class="btn btn-primary btn-sm" type="button" aria-haspopup="menu" aria-expanded="false">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5v9.5m0 0-3.5-3.5M10 13l3.5-3.5"/><path d="M3.5 14v1.5A1.5 1.5 0 0 0 5 17h10a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
+                  <span>Export</span>
+                </button>
+                <div id="exportDropdown" class="dropdown-menu hidden" role="menu">
+                  <button type="button" data-export="copy-md" role="menuitem">Copy Markdown</button>
+                  <button type="button" data-export="download-md" role="menuitem">Download .md file</button>
+                  <button type="button" data-export="download-json" role="menuitem">Download .json data</button>
+                  <div class="dropdown-divider"></div>
+                  <button type="button" data-export="print" role="menuitem">Print / Save as PDF</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Key Metrics & Datasets Strip -->
+        <div id="signalsStrip" class="signals-strip hidden" aria-label="Extracted metrics and datasets"></div>
+
+        <!-- Standard Action Toolbar -->
+        <div class="workbench-toolbar">
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.3 3.3"/></svg>
+            <input id="searchInput" type="search" placeholder="Search snippets, metrics, or keywords…" aria-label="Search extracted snippets" />
+            <kbd class="kbd-hint">/</kbd>
+          </div>
+
+          <span class="drag-tip">Drag cards to reorder · Drag snippets between sections</span>
+
+          <div class="toolbar-right">
+            <button id="resetOrderBtn" class="btn btn-ghost btn-xs hidden" type="button">Reset order</button>
+            <div class="segmented" role="group" aria-label="Layout view">
+              <button type="button" data-view="grid" class="seg-btn active">Grid</button>
+              <button type="button" data-view="board" class="seg-btn">Board</button>
+              <button type="button" data-view="reader" class="seg-btn">List</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 Draggable Section Cards -->
+        <div id="lensGrid" class="lens-grid layout-grid"></div>
+
+        <!-- Collapsible Other Sentences Drawer -->
+        <section id="otherDrawer" class="other-drawer hidden" aria-label="Other extracted sentences">
+          <button id="otherDrawerToggle" class="other-drawer-header" type="button" aria-expanded="false">
+            <div class="other-drawer-title">
+              <span class="other-dot"></span>
+              <span>Other Extracted Sentences</span>
+              <span id="otherCount" class="count-pill">0</span>
+              <span class="other-hint">Drag any sentence up into a section card above</span>
+            </div>
+            <svg class="chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 4 4 4-4"/></svg>
+          </button>
+          <div id="otherDrawerBody" class="other-drawer-body hidden" data-drop-lens="other"></div>
+        </section>
+      </div>
+
+      <!-- Split-Pane Source PDF Inspector -->
+      <aside id="pdfInspector" class="pdf-inspector hidden" aria-label="Source PDF viewer">
+        <div class="inspector-header">
+          <div class="inspector-title-wrap">
+            <h3>Source Viewer</h3>
+            <span id="inspectorPageTags" class="inspector-page-tags"></span>
+          </div>
+          <button id="closeInspectorBtn" class="icon-btn icon-btn-sm" type="button" aria-label="Close source viewer">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
+          </button>
+        </div>
+
+        <div class="inspector-toolbar">
+          <div class="page-nav">
+            <button id="prevPageBtn" class="icon-btn icon-btn-sm" type="button" aria-label="Previous page">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 5-5 5 5 5"/></svg>
+            </button>
+            <span class="page-indicator mono">
+              <input id="pageJumpInput" type="number" min="1" value="1" aria-label="Page number" />
+              <span>/ <span id="pageTotalLabel">1</span></span>
+            </span>
+            <button id="nextPageBtn" class="icon-btn icon-btn-sm" type="button" aria-label="Next page">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5"/></svg>
+            </button>
+          </div>
+
+          <div class="inspector-mode-tabs" role="tablist">
+            <button id="inspTabPdf" type="button" class="insp-tab active" role="tab">PDF</button>
+            <button id="inspTabText" type="button" class="insp-tab" role="tab">Text</button>
+          </div>
+
+          <div class="zoom-controls">
+            <button id="zoomOutBtn" class="icon-btn icon-btn-sm" type="button" aria-label="Zoom out">−</button>
+            <span id="zoomLabel" class="mono zoom-label">100%</span>
+            <button id="zoomInBtn" class="icon-btn icon-btn-sm" type="button" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+
+        <div id="inspectorNoteBar" class="inspector-note-bar hidden"></div>
+
+        <div id="inspectorHighlightBar" class="inspector-highlight-bar hidden">
+          <span class="hl-label">Cited</span>
+          <p id="inspectorHighlightText"></p>
+          <button id="clearHighlightBtn" type="button" class="icon-btn icon-btn-sm" aria-label="Clear highlight">×</button>
+        </div>
+
+        <div id="inspectorScrollArea" class="inspector-body">
+          <div id="pdfCanvasWrap" class="pdf-canvas-wrap">
+            <canvas id="pdfRenderCanvas"></canvas>
+            <div id="pdfFallbackMsg" class="pdf-fallback-msg hidden"></div>
+          </div>
+          <div id="extractedTextWrap" class="extracted-text-wrap hidden"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== COMPARE VIEW ==================== -->
+    <section id="compareView" class="compare-view hidden" aria-label="Compare two papers">
+      <div class="compare-header">
+        <div>
+          <h1 class="compare-title">Compare Papers</h1>
+          <p class="compare-sub">Select two papers below or drag items from the Library drawer into either slot.</p>
+        </div>
+        <button id="exitCompareBtn" class="btn btn-secondary btn-sm" type="button">Back</button>
+      </div>
+
+      <div class="compare-slots">
+        <div class="compare-slot" data-compare-slot="A">
+          <label for="compareSelectA">Paper A</label>
+          <select id="compareSelectA"></select>
+        </div>
+        <div class="compare-vs">VS</div>
+        <div class="compare-slot" data-compare-slot="B">
+          <label for="compareSelectB">Paper B</label>
+          <select id="compareSelectB"></select>
+        </div>
+      </div>
+
+      <div id="compareMatrix" class="compare-matrix"></div>
+    </section>
+  </main>
+
+  <!-- ==================== LIBRARY DRAWER ==================== -->
+  <div id="libraryBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="libraryDrawer" class="slide-drawer hidden" aria-label="Paper Library">
+    <div class="drawer-header">
+      <div>
+        <h2>Paper Library</h2>
+        <p class="drawer-sub">Saved locally · drag onto Compare slots</p>
+      </div>
+      <button id="closeLibraryBtn" class="icon-btn" type="button" aria-label="Close library">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
+      </button>
+    </div>
+    <div class="drawer-actions">
+      <button id="libraryAddPdfBtn" class="btn btn-primary btn-sm" type="button">+ Upload PDF</button>
+      <button id="clearLibraryBtn" class="btn btn-ghost btn-sm" type="button">Clear all</button>
+    </div>
+    <div id="libraryList" class="library-list"></div>
+  </aside>
+
+  <!-- ==================== PASTE TEXT MODAL ==================== -->
+  <div id="pasteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pasteModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="pasteModalTitle">Paste Paper Text</h2>
+          <p class="modal-sub">Paste text from an article, preprint, or copied PDF sections.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="pasteModal" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="pasteTitleInput">Paper title (optional)</label>
+        <input id="pasteTitleInput" class="text-input" type="text" placeholder="e.g., Attention Is All You Need" />
+        <label class="field-label" for="pasteContentInput">Paper text</label>
+        <textarea id="pasteContentInput" class="text-area" rows="11" placeholder="Include headings such as Abstract, Methodology, Dataset, Results, Limitations, Future Scope…"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost btn-sm" data-close-modal="pasteModal" type="button">Cancel</button>
+        <button id="analyzePastedBtn" class="btn btn-primary btn-sm" type="button">Analyze Text</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AI ASSIST MODAL ==================== -->
+  <div id="aiModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="aiModalTitle">AI Assist (Optional)</h2>
+          <p class="modal-sub">PaperLens works offline with no key. Add your own key only for optional LLM summaries.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="aiModal" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="aiProviderSelect">Provider</label>
+        <select id="aiProviderSelect" class="text-input">
+          <option value="gemini">Google Gemini API</option>
+          <option value="openai">OpenAI-compatible API</option>
+        </select>
+
+        <label class="field-label" for="aiModelInput">Model</label>
+        <input id="aiModelInput" class="text-input mono" type="text" list="aiModelSuggestions" placeholder="gemini-4-hydrogen" />
+        <datalist id="aiModelSuggestions"></datalist>
+
+        <div id="aiEndpointGroup" class="hidden">
+          <label class="field-label" for="aiEndpointInput">Base endpoint URL</label>
+          <input id="aiEndpointInput" class="text-input mono" type="url" placeholder="https://api.openai.com/v1" />
+        </div>
+
+        <label class="field-label" for="aiKeyInput">API Key</label>
+        <input id="aiKeyInput" class="text-input mono" type="password" placeholder="Paste your API key…" autocomplete="off" />
+
+        <div class="ai-inline-row">
+          <button id="testAiKeyBtn" class="btn btn-secondary btn-sm" type="button">Test &amp; Load Models</button>
+          <span class="ai-inline-hint">Checks your key and auto-selects an active model</span>
+        </div>
+
+        <div id="aiModalStatus" class="ai-status-box hidden" role="status" aria-live="polite"></div>
+
+        <p class="privacy-note">
+          Stored only in browser <code>localStorage</code> and sent directly to your selected provider when you click <strong>Enhance</strong>. Note: if direct requests are blocked from <code>file://</code>, run <code>python -m http.server 8080</code> inside <code>paperlens/</code>.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="clearAiKeyBtn" class="btn btn-ghost btn-sm" type="button">Remove key</button>
+        <div class="modal-footer-right">
+          <button class="btn btn-secondary btn-sm" data-close-modal="aiModal" type="button">Cancel</button>
+          <button id="saveAiConfigBtn" class="btn btn-primary btn-sm" type="button">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FOCUS READER MODAL ==================== -->
+  <div id="focusModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="focusModalTitle">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div class="focus-modal-head">
+          <span id="focusLensIcon" class="lens-icon-box"></span>
+          <div>
+            <h2 id="focusModalTitle">Section</h2>
+            <p id="focusModalSub" class="modal-sub"></p>
+          </div>
+        </div>
+        <button class="icon-btn" data-close-modal="focusModal" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="focusModalBody" class="modal-body focus-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Bottom-right Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toastMessage"></span>
+    <button id="toastUndoBtn" class="toast-undo hidden" type="button">Undo</button>
+  </div>
+
+  <!-- Scripts -->
+  <script src="vendor/pdf.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/pdf-parser.js"></script>
+  <script src="js/extractor.js"></script>
+  <script src="js/samples.js"></script>
+  <script src="js/ai-enhance.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
